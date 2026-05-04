@@ -2312,6 +2312,17 @@ pub fn init_feature_flags() {
     for flag in enabled_features() {
         flag.set_enabled(true);
     }
+
+    // When Claude ACP mode is active, force-enable the harness selector so the
+    // user can type natural language into the cloud-mode input and have it routed
+    // through ClaudeAcpHarness — no server experiment required.
+    if std::env::var("WARP_CLAUDE_ACP")
+        .map(|v| v.trim() == "1")
+        .unwrap_or(false)
+    {
+        FeatureFlag::AgentHarness.set_enabled(true);
+    }
+
     features::mark_initialized();
 }
 

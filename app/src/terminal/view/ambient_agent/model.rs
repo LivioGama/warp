@@ -150,7 +150,17 @@ impl AmbientAgentViewModel {
             setup_commands_state: Default::default(),
             task_id: None,
             conversation_id: None,
-            harness: Harness::default(),
+            // When Claude ACP mode is active, default to the Claude harness so the
+            // user's natural-language input is routed through ClaudeAcpHarness
+            // immediately, without needing to manually select it from the dropdown.
+            harness: if std::env::var("WARP_CLAUDE_ACP")
+                .map(|v| v.trim() == "1")
+                .unwrap_or(false)
+            {
+                Harness::Claude
+            } else {
+                Harness::default()
+            },
             has_inserted_cloud_mode_user_query_block: false,
             harness_command_started: false,
         }

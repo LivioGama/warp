@@ -441,6 +441,127 @@ pub static EXPORT_TO_FILE: LazyLock<StaticCommand> = LazyLock::new(|| StaticComm
     argument: Some(Argument::optional().with_hint_text("<optional filename>")),
 });
 
+// ── Claude Code (ACP) slash commands ──────────────────────────────────────────
+// These are only registered when WARP_CLAUDE_ACP=1 is set.  They are forwarded
+// verbatim to the Claude Code subprocess — no Warp-side implementation needed.
+
+pub const CLAUDE_CODE_CLEAR: StaticCommand = StaticCommand {
+    name: "/clear",
+    description: "Start a new Claude Code conversation with empty context",
+    icon_path: "bundled/svg/new-conversation.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: None,
+};
+
+pub const CLAUDE_CODE_STATUS: StaticCommand = StaticCommand {
+    name: "/status",
+    description: "Show Claude Code version, model, account and connectivity info",
+    icon_path: "bundled/svg/bar-chart-04.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: None,
+};
+
+pub const CLAUDE_CODE_DOCTOR: StaticCommand = StaticCommand {
+    name: "/doctor",
+    description: "Diagnose and verify your Claude Code installation",
+    icon_path: "bundled/svg/warp-2.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: None,
+};
+
+pub const CLAUDE_CODE_MEMORY: StaticCommand = StaticCommand {
+    name: "/memory",
+    description: "View and edit Claude Code persistent memory files (CLAUDE.md)",
+    icon_path: "bundled/svg/book-open.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: None,
+};
+
+pub static CLAUDE_CODE_REVIEW: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
+    name: "/review",
+    description: "Run Claude Code review on the current branch",
+    icon_path: "bundled/svg/diff.svg",
+    availability: Availability::REPOSITORY | Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: Some(Argument::optional().with_hint_text("<optional PR number or URL>")),
+});
+
+pub const CLAUDE_CODE_VIM: StaticCommand = StaticCommand {
+    name: "/vim",
+    description: "Toggle Vim editing mode in Claude Code",
+    icon_path: "bundled/svg/file-code-02.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: None,
+};
+
+pub const CLAUDE_CODE_LOGIN: StaticCommand = StaticCommand {
+    name: "/login",
+    description: "Sign in to your Anthropic / Claude Max account",
+    icon_path: "bundled/svg/oz.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: None,
+};
+
+pub const CLAUDE_CODE_LOGOUT: StaticCommand = StaticCommand {
+    name: "/logout",
+    description: "Sign out of your Anthropic / Claude Max account",
+    icon_path: "bundled/svg/oz.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: None,
+};
+
+pub static CLAUDE_CODE_COMPACT_CC: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
+    name: "/compact",
+    description: "Compress Claude Code conversation to save context tokens",
+    icon_path: "bundled/svg/collapse_content.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: Some(
+        Argument::optional().with_hint_text("<optional summarization instructions>"),
+    ),
+});
+
+pub static CLAUDE_CODE_RESUME: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
+    name: "/resume",
+    description: "Resume a previous Claude Code conversation by ID or interactive picker",
+    icon_path: "bundled/svg/conversation.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: Some(Argument::optional().with_hint_text("<session ID or search term>")),
+});
+
+pub static CLAUDE_CODE_CONFIG: LazyLock<StaticCommand> = LazyLock::new(|| StaticCommand {
+    name: "/config",
+    description: "View and edit Claude Code settings",
+    icon_path: "bundled/svg/file-code-02.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: Some(Argument::optional().with_hint_text("<optional setting key>")),
+});
+
+pub const CLAUDE_CODE_RELEASE_NOTES: StaticCommand = StaticCommand {
+    name: "/release-notes",
+    description: "View Claude Code changelog and release notes",
+    icon_path: "bundled/svg/book-open.svg",
+    availability: Availability::AI_ENABLED,
+    auto_enter_ai_mode: true,
+    argument: None,
+};
+
+/// Returns true when the Claude ACP integration is active.
+pub(crate) fn is_claude_acp_mode() -> bool {
+    std::env::var("WARP_CLAUDE_ACP")
+        .map(|v| v.trim() == "1")
+        .unwrap_or(false)
+}
+
 pub static COMMAND_REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::new);
 
 /// A unique identifier for a static slash command.
@@ -615,6 +736,30 @@ fn all_commands() -> Vec<StaticCommand> {
 
     if FeatureFlag::SettingsFile.is_enabled() && cfg!(feature = "local_fs") {
         commands.push(OPEN_SETTINGS_FILE);
+    }
+
+    // Claude Code (ACP) slash commands — only available when WARP_CLAUDE_ACP=1.
+    // They are forwarded verbatim to the Claude Code subprocess.
+    if is_claude_acp_mode() {
+        commands.extend([
+            CLAUDE_CODE_CLEAR,
+            CLAUDE_CODE_STATUS,
+            CLAUDE_CODE_DOCTOR,
+            CLAUDE_CODE_MEMORY,
+            CLAUDE_CODE_VIM,
+            CLAUDE_CODE_LOGIN,
+            CLAUDE_CODE_LOGOUT,
+            CLAUDE_CODE_RELEASE_NOTES,
+        ]);
+        commands.extend([
+            CLAUDE_CODE_REVIEW.clone(),
+            CLAUDE_CODE_RESUME.clone(),
+            CLAUDE_CODE_CONFIG.clone(),
+        ]);
+        // Only register the Claude Code /compact if the Warp /compact hasn't been added.
+        if !FeatureFlag::SummarizationConversationCommand.is_enabled() {
+            commands.push(CLAUDE_CODE_COMPACT_CC.clone());
+        }
     }
 
     commands

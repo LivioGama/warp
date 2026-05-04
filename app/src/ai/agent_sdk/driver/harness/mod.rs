@@ -34,11 +34,13 @@ use super::{
     OZ_MESSAGE_LISTENER_STATE_ROOT_ENV,
 };
 
+mod claude_acp;
 mod claude_code;
 pub(crate) mod claude_transcript;
 mod gemini;
 mod json_utils;
 
+pub(crate) use claude_acp::ClaudeAcpHarness;
 pub(crate) use claude_code::ClaudeHarness;
 use claude_transcript::ClaudeResumeInfo;
 use gemini::GeminiHarness;
@@ -164,7 +166,21 @@ impl fmt::Debug for HarnessKind {
 pub(crate) fn harness_kind(harness: Harness) -> Result<HarnessKind, AgentDriverError> {
     match harness {
         Harness::Oz => Ok(HarnessKind::Oz),
-        Harness::Claude => Ok(HarnessKind::ThirdParty(Box::new(ClaudeHarness))),
+        Harness::Claude => {
+            // When `WARP_CLAUDE_ACP=1` is set, use the ACP harness which communicates
+            // with the `claude-agent-acp` Node.js binary via JSON-RPC 2.0 over
+            // stdin/stdout. This enables Claude Max subscription usage directly inside
+            // Warp without requiring `ANTHROPIC_API_KEY` — OAuth authentication is used
+            // instead (credentials from `~/.claude/` populated by `claude login`).
+            if std::env::var("WARP_CLAUDE_ACP")
+                .map(|v| v.trim() == "1")
+                .unwrap_or(false)
+            {
+                Ok(HarnessKind::ThirdParty(Box::new(ClaudeAcpHarness)))
+            } else {
+                Ok(HarnessKind::ThirdParty(Box::new(ClaudeHarness)))
+            }
+        }
         Harness::OpenCode => Ok(HarnessKind::Unsupported(Harness::OpenCode)),
         Harness::Gemini => Ok(HarnessKind::ThirdParty(Box::new(GeminiHarness))),
         Harness::Unknown => Err(AgentDriverError::InvalidRuntimeState),

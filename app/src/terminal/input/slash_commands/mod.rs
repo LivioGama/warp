@@ -836,6 +836,26 @@ impl Input {
                 // of handling user queries with specific slash command prefixes.
                 return false;
             }
+            // Claude Code (ACP) slash commands — forwarded verbatim to the Claude Code
+            // subprocess. No Warp-side implementation needed; returning false lets the input
+            // pass through as a raw prompt (e.g. "/clear", "/status /doctor ").
+            _claude_code_passthrough
+                if commands::is_claude_acp_mode()
+                    && (command.name == commands::CLAUDE_CODE_CLEAR.name
+                        || command.name == commands::CLAUDE_CODE_STATUS.name
+                        || command.name == commands::CLAUDE_CODE_DOCTOR.name
+                        || command.name == commands::CLAUDE_CODE_MEMORY.name
+                        || command.name == commands::CLAUDE_CODE_VIM.name
+                        || command.name == commands::CLAUDE_CODE_LOGIN.name
+                        || command.name == commands::CLAUDE_CODE_LOGOUT.name
+                        || command.name == commands::CLAUDE_CODE_RELEASE_NOTES.name
+                        || command.name == commands::CLAUDE_CODE_REVIEW.name
+                        || command.name == commands::CLAUDE_CODE_RESUME.name
+                        || command.name == commands::CLAUDE_CODE_CONFIG.name
+                        || command.name == commands::CLAUDE_CODE_COMPACT_CC.name) =>
+            {
+                return false;
+            }
             _ => {
                 debug_assert!(
                     false,

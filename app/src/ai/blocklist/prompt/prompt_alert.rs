@@ -131,6 +131,15 @@ impl PromptAlertView {
     }
 
     pub fn determine_state(app: &AppContext) -> PromptAlertState {
+        // When Claude ACP mode is active, Warp's own quota / telemetry gates don't apply.
+        // ACP uses Claude OAuth (no ANTHROPIC_API_KEY) and doesn't consume Warp AI credits.
+        if std::env::var("WARP_CLAUDE_ACP")
+            .map(|v| v.trim() == "1")
+            .unwrap_or(false)
+        {
+            return PromptAlertState::NoAlert;
+        }
+
         // First, if the user is offline, no AI features will work.
         if !NetworkStatus::as_ref(app).is_online() {
             return PromptAlertState::NoConnection;
